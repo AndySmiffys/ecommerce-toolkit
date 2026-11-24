@@ -3,6 +3,28 @@
   assign block_id = block.id | replace: '_', '' | downcase
   assign variant = product.selected_or_first_available_variant
   assign currency = cart.currency.iso_code
+  comment
+    Group Costumes: the controlling product is a £0 placeholder (stock 1) that lists the real products in list.group.product.
+    While its own price is zero, the cheapest available member stands in for it, so the "add this item" message can work.
+  endcomment
+  assign group_members = product.metafields.list.group.product.value
+  assign item_price = variant.price
+  assign group_available = true
+  if group_members != blank and variant.price == 0
+    assign lowest_member = nil
+    assign group_available = false
+    for member in group_members
+      if member.available and member.price > 0
+        assign group_available = true
+        if lowest_member == nil or member.price < lowest_member
+          assign lowest_member = member.price
+        endif
+      endif
+    endfor
+    if lowest_member != nil
+      assign item_price = lowest_member
+    endif
+  endif
   assign free = config.freeShipping
   assign delivery = app.metafields.shipping_countdown.delivery.value
   assign country_code = localization.country.iso_code
@@ -28,10 +50,10 @@
   if free.enabled and entry.free and currency == delivery.currency
     assign show_free = true
     assign threshold = entry.thresholdMinor
-    assign with_item = cart.total_price | plus: variant.price
+    assign with_item = cart.total_price | plus: item_price
     if cart.total_price >= threshold
       assign free_text = free.textOver
-    elsif variant.price > 0 and with_item >= threshold
+    elsif item_price > 0 and with_item >= threshold
       assign free_text = free.textAdd
     else
       assign free_text = free.textUnder
@@ -140,7 +162,7 @@
       <script type="application/json" data-services>{{ service_zone.services | json }}</script>
     {%- endif -%}
     <script type="application/json" data-variants>
-      [{%- for v in product.variants limit: 250 -%}{"id":{{ v.id }},"price":{{ v.price }},"available":{{ v.available | json }},"policy":{{ v.inventory_policy | json }},"managed":{% if v.inventory_management %}true{% else %}false{% endif %},"qty":{{ v.inventory_quantity | json }}}{% unless forloop.last %},{% endunless %}{%- endfor -%}]
+      [{%- for v in product.variants limit: 250 -%}{"id":{{ v.id }},"price":{% if v.price == 0 and group_members != blank %}{{ item_price }}{% else %}{{ v.price }}{% endif %},"available":{% if v.price == 0 and group_members != blank %}{{ group_available | json }}{% else %}{{ v.available | json }}{% endif %},"policy":{{ v.inventory_policy | json }},"managed":{% if v.inventory_management %}true{% else %}false{% endif %},"qty":{{ v.inventory_quantity | json }}}{% unless forloop.last %},{% endunless %}{%- endfor -%}]
     </script>
   </shipping-countdown>
 {%- endif -%}
