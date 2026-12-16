@@ -68,7 +68,7 @@ async function render({ cartTotal = 0, currency = "GBP", cfg = config, design = 
 async function page(options = {}, instances = 1) {
   const html = await render(options);
   const form = `<form action="/cart/add"><input name="id" value="1"><input name="quantity" value="1"></form>`;
-  const dom = new JSDOM(`<body><section class="shopify-section">${html}${instances > 1 ? html.replace(/id="shipping-countdown-[^"]*"/, 'id="second"') : ""}${form}</section></body>`, { url: "https://shop.example/products/x", runScripts: "outside-only" });
+  const dom = new JSDOM(`<body><section class="shopify-section">${html}${instances > 1 ? html.replace(/id="shipping-countdown-[^"]*"/, 'id="second"') : ""}${form}${options.extra || ""}</section></body>`, { url: "https://shop.example/products/x", runScripts: "outside-only" });
   const { window } = dom;
   const state = { now: Date.parse("2026-10-20T09:00:00Z"), requests: [] };
   window.Date.now = () => state.now;
@@ -386,6 +386,38 @@ test("every delivery date is written in the dispatch day's colour, and the words
   assert.equal(typed.document.querySelector(".sc__option-date").textContent, "Typed [date]Wed[/date] by Wed 21st Oct", "a [date] typed in a message is only text: the marks are not something that can be typed");
   assert.equal(typed.document.querySelector(".sc__option-date").querySelectorAll(".sc__dispatch").length, 1);
   typed.close();
+});
+
+const finder = `<div id="shopify-block-x" class="shopify-block"><div class="hubbox-pdp-badge-wrapper" id="hubbox-pdp-badge-wrapper"><input id="hubbox-location-search"></div></div>`;
+test("the pickup finder moves under the chosen service, keeps its own input, survives refreshes and goes home when the service is not listed", async () => {
+  const cfg = withDelivery({ pickupService: "dpd next working day delivery" });
+  const p = await page({ cfg, extra: finder });
+  const widget = p.document.getElementById("hubbox-pdp-badge-wrapper");
+  const input = p.document.getElementById("hubbox-location-search");
+  const items = () => [...p.document.querySelectorAll(".sc__option")];
+  const dpd = items().find(item => /DPD/.test(item.textContent));
+  assert.equal(widget.parentNode, dpd, "inside the DPD row");
+  assert.ok(dpd.classList.contains("sc__option--pickup"));
+  assert.equal(p.document.getElementById("hubbox-location-search"), input, "the same input, not a copy");
+  const id = p.document.querySelector('input[name="id"]');
+  id.value = "2"; id.dispatchEvent(new p.window.Event("change", { bubbles: true }));
+  assert.equal(p.document.getElementById("hubbox-pdp-badge-wrapper"), widget, "the same element after a refresh");
+  assert.ok(items().find(item => /DPD/.test(item.textContent)).contains(widget), "in the rebuilt row");
+  id.value = "3"; id.dispatchEvent(new p.window.Event("change", { bubbles: true }));
+  assert.equal(widget.parentNode.id, "shopify-block-x", "back where the theme put it when there are no options");
+  id.value = "1"; id.dispatchEvent(new p.window.Event("change", { bubbles: true }));
+  assert.ok(items().find(item => /DPD/.test(item.textContent)).contains(widget), "and in the row again");
+  p.close();
+});
+
+test("the pickup finder stays where the theme put it when no service is chosen, the service is not listed or the shop has no finder", async () => {
+  for (const [name, extra] of [["", finder], ["Some other service", finder], ["DPD Next Working Day Delivery", ""]]) {
+    const p = await page({ cfg: withDelivery({ pickupService: name }), extra });
+    const widget = p.document.getElementById("hubbox-pdp-badge-wrapper");
+    if (widget) assert.equal(widget.parentNode.id, "shopify-block-x", `left alone for "${name}"`);
+    assert.equal(p.document.querySelectorAll(".sc__option").length > 0, true, "the list itself still works");
+    p.close();
+  }
 });
 
 test("in a set order the dropdown lists the services as the app lists them", async () => {
