@@ -21,7 +21,7 @@ import { bannerAttributes, styleAttributes } from "./appearance";
 
 export type ShippingResult = { ok: boolean; intent: string; errors: string[]; config?: ShippingCountdownConfig; dates?: string[] };
 
-type DeliveryForm = { enabled: boolean; alwaysOpen: boolean; heading: string; buttonSize: string; buttonAlign: string; guaranteedText: string; estimatedText: string };
+type DeliveryForm = { enabled: boolean; alwaysOpen: boolean; heading: string; buttonSize: string; buttonAlign: string; guaranteedText: string; estimatedText: string; pickupService: string };
 
 type BannerForm = { enabled: boolean; message: string; textSize: string; align: string; background: string; text: string; highlight: string; dispatch: string };
 
@@ -47,7 +47,7 @@ const toForm = (c: ShippingCountdownConfig): Form => ({
   outMode: c.availability.outOfStock.mode, outMessage: c.availability.outOfStock.message, backMode: c.availability.backorder.mode, backMessage: c.availability.backorder.message,
   warnEnabled: c.warning.enabled, warnStart: c.warning.startDate, warnEnd: c.warning.endDate, warnMessage: c.warning.message,
   warnText: c.warning.textColor, warnBackground: c.warning.backgroundColor, warnBorder: c.warning.borderColor,
-  delivery: { enabled: c.delivery.enabled, alwaysOpen: c.delivery.alwaysOpen, heading: c.delivery.heading, buttonSize: String(c.delivery.buttonSize), buttonAlign: c.delivery.buttonAlign, guaranteedText: c.delivery.guaranteedText, estimatedText: c.delivery.estimatedText },
+  delivery: { enabled: c.delivery.enabled, alwaysOpen: c.delivery.alwaysOpen, heading: c.delivery.heading, buttonSize: String(c.delivery.buttonSize), buttonAlign: c.delivery.buttonAlign, guaranteedText: c.delivery.guaranteedText, estimatedText: c.delivery.estimatedText, pickupService: c.delivery.pickupService },
   banner: { ...c.banner, textSize: String(c.banner.textSize) },
   look: { ...c.style, textSize: String(c.style.textSize), margin: String(c.style.margin), lineGap: String(c.style.lineGap), radius: String(c.style.radius), borderWidth: String(c.style.borderWidth) },
 });
@@ -67,7 +67,7 @@ function toInput(f: Form, services: DeliveryServiceSetting[], sort: "soonest" | 
       availability: { outOfStock: { mode: f.outMode, message: f.outMessage }, backorder: { mode: f.backMode, message: f.backMessage } },
       warning: { enabled: f.warnEnabled, startDate: f.warnStart, endDate: f.warnEnd, message: f.warnMessage, textColor: f.warnText, backgroundColor: f.warnBackground, borderColor: f.warnBorder },
       style: f.look,
-      delivery: { enabled: f.delivery.enabled, alwaysOpen: f.delivery.alwaysOpen, heading: f.delivery.heading, buttonSize: f.delivery.buttonSize, buttonAlign: f.delivery.buttonAlign, guaranteedText: f.delivery.guaranteedText, estimatedText: f.delivery.estimatedText, sort, services },
+      delivery: { enabled: f.delivery.enabled, alwaysOpen: f.delivery.alwaysOpen, heading: f.delivery.heading, buttonSize: f.delivery.buttonSize, buttonAlign: f.delivery.buttonAlign, guaranteedText: f.delivery.guaranteedText, estimatedText: f.delivery.estimatedText, pickupService: f.delivery.pickupService, sort, services },
       banner: f.banner,
     },
   };
@@ -491,6 +491,12 @@ export function ShippingCountdownPage({ initial, saved, today, delivery, service
                     </PolarisSelect>
                   </s-grid>
                 </>}
+                <PolarisSelect label="Show the HubBox pickup finder under" value={form.delivery.pickupService} onChange={event => setDelivery({ pickupService: event.currentTarget.value })}>
+                  <s-option value="">Nowhere (leave it where the theme puts it)</s-option>
+                  {catalogue.map(item => <s-option key={item.name} value={item.name}>{item.name}</s-option>)}
+                  {form.delivery.pickupService && !catalogue.some(item => item.name === form.delivery.pickupService) && <s-option value={form.delivery.pickupService}>{form.delivery.pickupService}</s-option>}
+                </PolarisSelect>
+                <s-text color="subdued">Moves the HubBox “Local Pickup is nearby” box from where the theme has it to inside this service's row, so shoppers find it in the list. It only moves when that service is listed; otherwise the box stays where it is. The storefront preview does not show it.</s-text>
                 <RichTextField accent={form.look.accent} label="Message for a guaranteed service" lines={2} value={form.delivery.guaranteedText} onChange={value => setDelivery({ guaranteedText: value })} error={deliveryPlaceholderError(form.delivery.guaranteedText)} details="For example “Delivery by {date}”. The month is always shown." />
                 <RichTextField accent={form.look.accent} label="Message for a service that is not guaranteed" lines={2} value={form.delivery.estimatedText} onChange={value => setDelivery({ estimatedText: value })} error={deliveryPlaceholderError(form.delivery.estimatedText)} details="For example “Delivery by {date} (Non-Guaranteed)”. This is what every service says unless it is set as guaranteed." />
               </>}

@@ -64,6 +64,8 @@ export type DeliverySettings = {
   alwaysOpen: boolean;
   /** Soonest delivery first (then cheapest), or the order the services are listed in `services`. Services not listed come last, in Shopify's order. */
   sort: "soonest" | "manual";
+  /** Name of the service the theme's HubBox pickup finder is shown under inside the list. Empty leaves the finder where the theme put it. */
+  pickupService: string;
   guaranteedText: string;
   estimatedText: string;
   services: DeliveryServiceSetting[];
@@ -128,6 +130,7 @@ export const defaultDeliverySettings: DeliverySettings = {
   buttonAlign: "left",
   alwaysOpen: false,
   sort: "soonest",
+  pickupService: "",
   guaranteedText: "Delivery by {date}",
   estimatedText: "Delivery by {date} (Non-Guaranteed)",
   services: [],
@@ -403,6 +406,7 @@ export function validateShippingConfig(input: unknown): ConfigCheck {
     buttonAlign: choice(dl.buttonAlign, ["left", "center", "right"], dd.buttonAlign, "Delivery options button position"),
     alwaysOpen: flag(dl.alwaysOpen, dd.alwaysOpen),
     sort: choice(dl.sort, ["soonest", "manual"], dd.sort, "Delivery options order"),
+    pickupService: typeof dl.pickupService === "string" ? dl.pickupService.replace(/\s+/g, " ").trim().slice(0, 120) : dd.pickupService,
     guaranteedText: deliveryText(dl.guaranteedText, "Guaranteed delivery message", dd.guaranteedText),
     estimatedText: deliveryText(dl.estimatedText, "Estimated delivery message", dd.estimatedText),
     services,

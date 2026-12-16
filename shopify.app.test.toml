@@ -45,3 +45,6 @@ api_version = "2026-07"
 url = "/promotion-storefront"
 prefix = "apps"
 subpath = "promotion-engine"
+
+[network_access]
+allowed_sources = []

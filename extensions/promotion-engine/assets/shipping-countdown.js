@@ -570,14 +570,49 @@
       if (!this.deliveryBox || !this.deliveryList || !this.services) return;
       var options = this.cart.currency === this.deliveryCurrency ? deliveryOptions(Date.now(), this.config, this.services, this.deliveryCurrency, this.selectedVariant()) : [];
       this.deliveryBox.hidden = options.length === 0;
+      // The pickup finder may be sitting in the list; lift it out so clearing the list does not destroy it.
+      var pickup = this.pickupFinder();
+      if (pickup && this.deliveryList.contains(pickup)) this.restorePickup(pickup);
       this.deliveryList.textContent = '';
+      var pickupName = this.config.delivery && this.config.delivery.pickupService;
+      var pickupItem = null;
       options.forEach(function (option) {
         var item = el('li', 'sc__option');
         var when = el('span', 'sc__option-date');
         appendRich(when, option.marked);
         item.append(el('span', 'sc__option-name', option.label), el('span', 'sc__option-price', option.price), when);
         this.deliveryList.appendChild(item);
+        if (pickupName && !pickupItem && nameKey(option.name) === nameKey(pickupName)) pickupItem = item;
       }, this);
+      if (pickup && pickupItem) {
+        if (!this.pickupHome) this.pickupHome = { parent: pickup.parentNode, next: pickup.nextSibling };
+        pickupItem.classList.add('sc__option--pickup');
+        pickupItem.appendChild(pickup);
+      }
+    }
+
+    /**
+     * The HubBox pickup finder, if the shop has it and a service is chosen for it in the app. The finder's own script finds its
+     * parts by document-wide queries, so moving the one element keeps it working. Returns null when there is nothing to place.
+     */
+    pickupFinder() {
+      if (!this.config.delivery || !this.config.delivery.pickupService) return null;
+      if (!this.pickupNode || !this.pickupNode.isConnected) {
+        this.pickupNode = document.getElementById('hubbox-pdp-badge-wrapper') || document.querySelector('.hubbox-pdp-badge-wrapper');
+        // The finder can be further down the page than this block, and so not yet parsed: look again once the page is ready.
+        if (!this.pickupNode && !this.pickupWaiting && document.readyState === 'loading') {
+          var self = this;
+          this.pickupWaiting = true;
+          document.addEventListener('DOMContentLoaded', function () { self.pickupWaiting = false; self.renderDelivery(); }, { once: true });
+        }
+      }
+      return this.pickupNode || null;
+    }
+    /** Puts the finder back where the theme had it, for when the chosen service is not listed (another variant or country). */
+    restorePickup(pickup) {
+      var home = this.pickupHome;
+      if (home && home.parent && home.parent.isConnected) home.parent.insertBefore(pickup, home.next && home.next.parentNode === home.parent ? home.next : null);
+      else if (pickup.parentNode) pickup.parentNode.removeChild(pickup);
     }
 
     renderFree() {

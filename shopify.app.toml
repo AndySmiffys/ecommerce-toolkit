@@ -47,3 +47,6 @@ automatically_update_urls_on_dev = false
 url = "/promotion-storefront"
 prefix = "apps"
 subpath = "promotion-engine"
+
+[network_access]
+allowed_sources = []
