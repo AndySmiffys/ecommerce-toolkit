@@ -410,6 +410,11 @@ test("the pickup finder moves under the chosen service, keeps its own input, sur
   p.close();
 });
 
+test("the pickup finder's search box is 16px on touch screens, so iPhones do not zoom the page when it is tapped", () => {
+  const css = readFileSync("extensions/promotion-engine/assets/shipping-countdown.css", "utf8");
+  assert.match(css, /@media \(pointer: coarse\) \{\s*shipping-countdown \.hubbox-pdp-badge__location-search-input \{ font-size: 16px !important; \}\s*\}/);
+});
+
 test("the pickup finder stays where the theme put it when no service is chosen, the service is not listed or the shop has no finder", async () => {
   for (const [name, extra] of [["", finder], ["Some other service", finder], ["DPD Next Working Day Delivery", ""]]) {
     const p = await page({ cfg: withDelivery({ pickupService: name }), extra });
